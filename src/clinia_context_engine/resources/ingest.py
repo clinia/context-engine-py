@@ -148,6 +148,10 @@ class IngestResource:
         Submits PDF, TIFF, JPEG or PNG files as `multipart/form-data`, one `files` part per
         file. Text is extracted page by page before the response is returned.
 
+        A request holds at most 5 files and 64 MB in total; over either limit it is answered
+        `413` and nothing is stored. A file over 64 MB or 50 pages is skipped and its `intake`
+        entry is `ignored` with reason `over_limit`, while the other files are still ingested.
+
         The response is a receipt: ingestion continues after it is returned, so poll the
         ingestion to follow it. `intake` comes back index-aligned with the files you sent. If
         text extraction fails or runs past its deadline, the request is rejected and nothing is
@@ -299,6 +303,10 @@ class AsyncIngestResource:
 
         Submits PDF, TIFF, JPEG or PNG files as `multipart/form-data`, one `files` part per
         file. Text is extracted page by page before the response is returned.
+
+        A request holds at most 5 files and 64 MB in total; over either limit it is answered
+        `413` and nothing is stored. A file over 64 MB or 50 pages is skipped and its `intake`
+        entry is `ignored` with reason `over_limit`, while the other files are still ingested.
 
         The response is a receipt: ingestion continues after it is returned, so poll the
         ingestion to follow it. `intake` comes back index-aligned with the files you sent. If

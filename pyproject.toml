@@ -1,12 +1,12 @@
 [project]
 name = "clinia-context-engine"
-version = "0.11.0"
+version = "1.0.0"
 description = "Python client for the Clinia Context Engine API"
 readme = "README.md"
 license = "Apache-2.0"
 authors = [{ name = "Clinia Health Inc." }]
 keywords = ["clinia", "context-engine", "healthcare", "fhir", "llm", "agent", "mcp", "openapi", "api-client"]
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 # No `License ::` classifier: PEP 639 forbids one alongside the `license` expression,
 # and PyPI rejects the upload.
 classifiers = [
@@ -14,7 +14,6 @@ classifiers = [
   "Intended Audience :: Developers",
   "Programming Language :: Python :: 3",
   "Programming Language :: Python :: 3 :: Only",
-  "Programming Language :: Python :: 3.10",
   "Programming Language :: Python :: 3.11",
   "Programming Language :: Python :: 3.12",
   "Programming Language :: Python :: 3.13",
@@ -37,11 +36,11 @@ Issues = "https://github.com/clinia/context-engine-py/issues"
 [dependency-groups]
 dev = [
   "pytest==9.2.0",
-  "pytest-asyncio==1.4.1.post1",
+  "pytest-asyncio==1.5.0",
   "respx==0.23.1",
   "pyright==1.1.414",
-  "ruff==0.17.4",
-  "datamodel-code-generator==0.91.0",
+  "ruff==0.17.6",
+  "datamodel-code-generator==0.99.0",
   "twine==7.0.0",
 ]
 

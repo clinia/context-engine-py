@@ -4,7 +4,7 @@ Python client for the Clinia Context Engine API. A thin, typed wrapper over
 [`httpx`](https://www.python-httpx.org/) with [Pydantic v2](https://docs.pydantic.dev/)
 models generated from the OpenAPI contract — resource methods, parameters, and
 response models are fully typed, in both sync and async flavors. Requires
-Python 3.10+.
+Python 3.11+.
 
 ## Install
 
