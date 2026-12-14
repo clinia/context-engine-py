@@ -3065,16 +3065,13 @@ class Payload32(BaseModel):
     )
     type: str
     attributes: dict[str, Any] | None = None
-    source: (
-        Literal[
-            "explicit_reference",
-            "knowledge_base",
-            "temporal_inference",
-            "llm_inferred",
-            "narrative_verification",
-        ]
-        | None
-    ) = None
+    source: Literal[
+        "explicit_reference",
+        "knowledge_base",
+        "temporal_inference",
+        "llm_inferred",
+        "narrative_verification",
+    ]
     confidence: float | None = Field(None, ge=0.0, le=1.0)
     reasoning: str | None = None
 
@@ -3285,7 +3282,7 @@ class Entry(BaseModel):
     )
     kind: str = Field(
         ...,
-        description="What was counted: a FHIR `resourceType` or a CDA section code. For a session: a message's role. For a file: `page`, or the media type of a rejected file.",
+        description="What was counted: a FHIR `resourceType` or a CDA section code. For a session: a message's role. For a file: `page`, or the media type of a rejected file. For a deleted record: its FHIR `resourceType`, `ClinicalDocument` for a CDA document, or a file's media type.",
         examples=["ServiceRequest"],
         min_length=1,
     )
@@ -3302,11 +3299,11 @@ class Entry(BaseModel):
         description="Present on a file's `ignored` page entries: the numbers of those pages, from 1, in ascending order. As many as `count`.",
         min_length=1,
     )
-    outcome: Literal["structured", "text_only", "ignored"] = Field(
+    outcome: Literal["structured", "text_only", "ignored", "deleted"] = Field(
         ...,
-        description="structured: clinical detail was read from it. text_only: kept, but as prose — no structured detail was read. ignored: not used at all.",
+        description="structured: clinical detail was read from it. text_only: kept, but as prose — no structured detail was read. ignored: not used at all. deleted: the submission deleted the patient's record of it.",
     )
-    reason: Literal["unsupported", "unusable", "empty", "over_limit"] | None = Field(
+    reason: Literal["unsupported", "unusable", "empty", "over_limit", "not_found"] | None = Field(
         None, description="Present only when `outcome` is `ignored`."
     )
     limit: IngestionLimit | None = None
@@ -3332,6 +3329,13 @@ class IngestionIntakeItem(BaseModel):
         None,
         description="Present on `page` and `file` items: the file's name as uploaded.",
         examples=["labs.pdf"],
+        min_length=1,
+    )
+    file_id: str | None = Field(
+        None,
+        alias="fileId",
+        description="Present on `page` and `file` items: the file's id, the `fileIds` value sent for it or the one generated for it.",
+        examples=["dms-55102"],
         min_length=1,
     )
 
@@ -3486,7 +3490,7 @@ class ComparedIdentity(BaseModel):
 
 class Ingestion(BaseModel):
     """
-    One submission, whatever the item count — the receipt for a single request, and the only handle to keep. A receipt whose `staged` counts are all zero created no work, and `intake` says which of the two reasons it was: entries reading `ignored` mean nothing in the payload could be used, anything else means the content was already stored by an earlier submission — in which case `status` covers the work holding it, and can be `failed`.
+    One submission, whatever the item count — the receipt for a single request, and the only handle to keep. A receipt whose `staged` counts are all zero created no work, and `intake` says why: entries reading `deleted` mean the submission deleted records, entries reading `ignored` mean nothing in the payload could be used, anything else means the content was already stored by an earlier submission — in which case `status` covers the work holding it, and can be `failed`.
     """
 
     model_config = ConfigDict(
@@ -3501,7 +3505,11 @@ class Ingestion(BaseModel):
         ...,
         description="Version-qualified entry family. `batch/legacy` and `document/legacy` are historical only — no current route writes them.",
     )
-    mime_type: str = Field(..., alias="mimeType", description="Media type as received.")
+    mime_type: str | None = Field(
+        ...,
+        alias="mimeType",
+        description="Media type as received. Null for a delete, which has no body.",
+    )
     received_at: str = Field(
         ..., alias="receivedAt", description="ISO 8601 timestamp when the submission was accepted."
     )

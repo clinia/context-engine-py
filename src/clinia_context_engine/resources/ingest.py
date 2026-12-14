@@ -64,6 +64,77 @@ class IngestResource:
             cast_to=_INGESTION,
         )
 
+    def delete_fhir_r4(self, patient_id: str, resource_type: str, id: str) -> Ingestion:
+        """Delete a FHIR R4 resource.
+
+        Deletes one FHIR R4 resource, identified by its `resourceType` and `id`. The response is
+        a receipt: the patient graph changes once the ingestion settles, so poll the ingestion
+        to follow it. Sending the resource again afterwards creates it anew.
+        """
+        return self._http.request(
+            "DELETE",
+            "/v1/patients/{patientId}/ingestions/fhir/r4/{resourceType}/{id}",
+            path_params={"patientId": patient_id, "resourceType": resource_type, "id": id},
+            cast_to=_INGESTION,
+        )
+
+    def delete_fhir_r5(self, patient_id: str, resource_type: str, id: str) -> Ingestion:
+        """Delete a FHIR R5 resource.
+
+        Deletes one FHIR R5 resource, identified by its `resourceType` and `id`. The response is
+        a receipt: the patient graph changes once the ingestion settles, so poll the ingestion
+        to follow it. Sending the resource again afterwards creates it anew.
+        """
+        return self._http.request(
+            "DELETE",
+            "/v1/patients/{patientId}/ingestions/fhir/r5/{resourceType}/{id}",
+            path_params={"patientId": patient_id, "resourceType": resource_type, "id": id},
+            cast_to=_INGESTION,
+        )
+
+    def delete_cda_r2_set(self, patient_id: str, set_id: str) -> Ingestion:
+        """Delete every CDA R2 document of a set.
+
+        Deletes every CDA R2 document with this `setId`. A document sent without a `setId` is a
+        set of its own, named by its `ClinicalDocument/id`. The response is a receipt: the
+        patient graph changes once the ingestion settles, so poll the ingestion to follow it.
+        """
+        return self._http.request(
+            "DELETE",
+            "/v1/patients/{patientId}/ingestions/cda/r2/sets/{setId}",
+            path_params={"patientId": patient_id, "setId": set_id},
+            cast_to=_INGESTION,
+        )
+
+    def delete_cda_r2(self, patient_id: str, document_id: str) -> Ingestion:
+        """Delete a CDA R2 document.
+
+        Deletes one CDA R2 document, identified by its `ClinicalDocument/id`. Deleting the
+        current revision of a set makes the previous one current. The response is a receipt: the
+        patient graph changes once the ingestion settles, so poll the ingestion to follow it.
+        Sending the document again afterwards creates it anew.
+        """
+        return self._http.request(
+            "DELETE",
+            "/v1/patients/{patientId}/ingestions/cda/r2/clinical-documents/{documentId}",
+            path_params={"patientId": patient_id, "documentId": document_id},
+            cast_to=_INGESTION,
+        )
+
+    def delete_file(self, patient_id: str, file_id: str) -> Ingestion:
+        """Delete a file.
+
+        Deletes one file, every version of it, identified by its `fileId`. The response is a
+        receipt: the patient graph changes once the ingestion settles, so poll the ingestion to
+        follow it. Sending a file under that `fileId` afterwards creates it anew.
+        """
+        return self._http.request(
+            "DELETE",
+            "/v1/patients/{patientId}/ingestions/files/{fileId}",
+            path_params={"patientId": patient_id, "fileId": file_id},
+            cast_to=_INGESTION,
+        )
+
     def ingest_fhir_r4(self, patient_id: str, body: IngestFhirBody | dict[str, Any]) -> Ingestion:
         """Ingest FHIR R4.
 
@@ -152,10 +223,14 @@ class IngestResource:
         `413` and nothing is stored. A file over 64 MB or 50 pages is skipped and its `intake`
         entry is `ignored` with reason `over_limit`, while the other files are still ingested.
 
+        Name each file with a `fileIds` field, one per file in the same order as `files`, such
+        as the id of the document in your own system. Send a `fileIds` value for every file or
+        for none; a file sent without one gets a generated id.
+
         The response is a receipt: ingestion continues after it is returned, so poll the
-        ingestion to follow it. `intake` comes back index-aligned with the files you sent. If
-        text extraction fails or runs past its deadline, the request is rejected and nothing is
-        stored.
+        ingestion to follow it. `intake` comes back index-aligned with the files you sent, each
+        item carrying its file's `fileId`. If text extraction fails or runs past its deadline,
+        the request is rejected and nothing is stored.
         """
         return self._http.request(
             "POST",
@@ -213,6 +288,77 @@ class AsyncIngestResource:
             "GET",
             "/v1/patients/{patientId}/ingestions/{ingestionId}",
             path_params={"patientId": patient_id, "ingestionId": ingestion_id},
+            cast_to=_INGESTION,
+        )
+
+    async def delete_fhir_r4(self, patient_id: str, resource_type: str, id: str) -> Ingestion:
+        """Delete a FHIR R4 resource.
+
+        Deletes one FHIR R4 resource, identified by its `resourceType` and `id`. The response is
+        a receipt: the patient graph changes once the ingestion settles, so poll the ingestion
+        to follow it. Sending the resource again afterwards creates it anew.
+        """
+        return await self._http.request(
+            "DELETE",
+            "/v1/patients/{patientId}/ingestions/fhir/r4/{resourceType}/{id}",
+            path_params={"patientId": patient_id, "resourceType": resource_type, "id": id},
+            cast_to=_INGESTION,
+        )
+
+    async def delete_fhir_r5(self, patient_id: str, resource_type: str, id: str) -> Ingestion:
+        """Delete a FHIR R5 resource.
+
+        Deletes one FHIR R5 resource, identified by its `resourceType` and `id`. The response is
+        a receipt: the patient graph changes once the ingestion settles, so poll the ingestion
+        to follow it. Sending the resource again afterwards creates it anew.
+        """
+        return await self._http.request(
+            "DELETE",
+            "/v1/patients/{patientId}/ingestions/fhir/r5/{resourceType}/{id}",
+            path_params={"patientId": patient_id, "resourceType": resource_type, "id": id},
+            cast_to=_INGESTION,
+        )
+
+    async def delete_cda_r2_set(self, patient_id: str, set_id: str) -> Ingestion:
+        """Delete every CDA R2 document of a set.
+
+        Deletes every CDA R2 document with this `setId`. A document sent without a `setId` is a
+        set of its own, named by its `ClinicalDocument/id`. The response is a receipt: the
+        patient graph changes once the ingestion settles, so poll the ingestion to follow it.
+        """
+        return await self._http.request(
+            "DELETE",
+            "/v1/patients/{patientId}/ingestions/cda/r2/sets/{setId}",
+            path_params={"patientId": patient_id, "setId": set_id},
+            cast_to=_INGESTION,
+        )
+
+    async def delete_cda_r2(self, patient_id: str, document_id: str) -> Ingestion:
+        """Delete a CDA R2 document.
+
+        Deletes one CDA R2 document, identified by its `ClinicalDocument/id`. Deleting the
+        current revision of a set makes the previous one current. The response is a receipt: the
+        patient graph changes once the ingestion settles, so poll the ingestion to follow it.
+        Sending the document again afterwards creates it anew.
+        """
+        return await self._http.request(
+            "DELETE",
+            "/v1/patients/{patientId}/ingestions/cda/r2/clinical-documents/{documentId}",
+            path_params={"patientId": patient_id, "documentId": document_id},
+            cast_to=_INGESTION,
+        )
+
+    async def delete_file(self, patient_id: str, file_id: str) -> Ingestion:
+        """Delete a file.
+
+        Deletes one file, every version of it, identified by its `fileId`. The response is a
+        receipt: the patient graph changes once the ingestion settles, so poll the ingestion to
+        follow it. Sending a file under that `fileId` afterwards creates it anew.
+        """
+        return await self._http.request(
+            "DELETE",
+            "/v1/patients/{patientId}/ingestions/files/{fileId}",
+            path_params={"patientId": patient_id, "fileId": file_id},
             cast_to=_INGESTION,
         )
 
@@ -308,10 +454,14 @@ class AsyncIngestResource:
         `413` and nothing is stored. A file over 64 MB or 50 pages is skipped and its `intake`
         entry is `ignored` with reason `over_limit`, while the other files are still ingested.
 
+        Name each file with a `fileIds` field, one per file in the same order as `files`, such
+        as the id of the document in your own system. Send a `fileIds` value for every file or
+        for none; a file sent without one gets a generated id.
+
         The response is a receipt: ingestion continues after it is returned, so poll the
-        ingestion to follow it. `intake` comes back index-aligned with the files you sent. If
-        text extraction fails or runs past its deadline, the request is rejected and nothing is
-        stored.
+        ingestion to follow it. `intake` comes back index-aligned with the files you sent, each
+        item carrying its file's `fileId`. If text extraction fails or runs past its deadline,
+        the request is rejected and nothing is stored.
         """
         return await self._http.request(
             "POST",
