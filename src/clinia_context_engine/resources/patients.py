@@ -93,8 +93,8 @@ class PatientsResource:
     def delete_patient(self, patient_id: str) -> None:
         """Delete patient.
 
-        Removes a patient and all associated entities, events, and relationships from the
-        registry. Irreversible.
+        Removes a patient and everything held for it: its records, sessions, memories, ingestion
+        receipts and the patient graph built from them. Irreversible.
         """
         return self._http.request(
             "DELETE",
@@ -190,8 +190,8 @@ class AsyncPatientsResource:
     async def delete_patient(self, patient_id: str) -> None:
         """Delete patient.
 
-        Removes a patient and all associated entities, events, and relationships from the
-        registry. Irreversible.
+        Removes a patient and everything held for it: its records, sessions, memories, ingestion
+        receipts and the patient graph built from them. Irreversible.
         """
         return await self._http.request(
             "DELETE",

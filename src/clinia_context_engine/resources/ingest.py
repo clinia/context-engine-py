@@ -31,10 +31,10 @@ class IngestResource:
     ) -> IngestionList:
         """List ingestions.
 
-        This patient's submissions, newest arrival last. `status` is derived per submission from
-        the work it started, so filtering on it is also how to ask what is outstanding:
-        `?status=pending,processing` returns everything still to settle, and its `meta.total` is
-        the count — zero means this patient's data has settled.
+        This patient's submissions, newest arrival first by default. `status` is derived per
+        submission from the work it started, so filtering on it is also how to ask what is
+        outstanding: `?status=pending,processing` returns everything still to settle, and its
+        `meta.total` is the count — zero means this patient's data has settled.
         """
         return self._http.request(
             "GET",
@@ -109,10 +109,9 @@ class IngestResource:
     def delete_cda_r2(self, patient_id: str, document_id: str) -> Ingestion:
         """Delete a CDA R2 document.
 
-        Deletes one CDA R2 document, identified by its `ClinicalDocument/id`. Deleting the
-        current revision of a set makes the previous one current. The response is a receipt: the
-        patient graph changes once the ingestion settles, so poll the ingestion to follow it.
-        Sending the document again afterwards creates it anew.
+        Deletes one CDA R2 document, identified by its `ClinicalDocument/id`. The response is a
+        receipt: the patient graph changes once the ingestion settles, so poll the ingestion to
+        follow it. Sending the document again afterwards creates it anew.
         """
         return self._http.request(
             "DELETE",
@@ -138,9 +137,16 @@ class IngestResource:
     def ingest_fhir_r4(self, patient_id: str, body: IngestFhirBody | dict[str, Any]) -> Ingestion:
         """Ingest FHIR R4.
 
-        Submits a FHIR R4 Bundle or a single resource. The response is a receipt: extraction
+        Submits a FHIR R4 Bundle or a single resource. The response is a receipt: ingestion
         continues after it is returned, so poll the ingestion to follow it. The version is part
         of the path because a Bundle does not state which FHIR release it is written against.
+
+        Each resource is a record named by its `resourceType` and `id`, which every resource
+        must carry. Sending a resource again under the same `resourceType` and `id` replaces it
+        and sending it unchanged changes nothing. A Bundle entry with `request.method` `DELETE`,
+        a `request.url` such as `Condition/cond-42` and no resource deletes that resource; one
+        naming a resource the patient does not have deletes nothing and is listed in `intake` as
+        `ignored` with reason `not_found`.
         """
         return self._http.request(
             "POST",
@@ -156,6 +162,13 @@ class IngestResource:
         Submits a FHIR R5 Bundle or a single resource. The response is a receipt: ingestion
         continues after it is returned, so poll the ingestion to follow it. The version is part
         of the path because a Bundle does not state which FHIR release it is written against.
+
+        Each resource is a record named by its `resourceType` and `id`, which every resource
+        must carry. Sending a resource again under the same `resourceType` and `id` replaces it
+        and sending it unchanged changes nothing. A Bundle entry with `request.method` `DELETE`,
+        a `request.url` such as `Condition/cond-42` and no resource deletes that resource; one
+        naming a resource the patient does not have deletes nothing and is listed in `intake` as
+        `ignored` with reason `not_found`.
         """
         return self._http.request(
             "POST",
@@ -176,6 +189,10 @@ class IngestResource:
         ingestion to follow it. `intake` comes back index-aligned with the documents you sent,
         so it stays clear which document held what — and if any document cannot be parsed the
         whole request is rejected and nothing is stored.
+
+        Each document is a record named by its `ClinicalDocument/id`, which every document must
+        carry. Sending a document again under the same `id` replaces it, and sending it
+        unchanged changes nothing.
         """
         return self._http.request(
             "POST",
@@ -217,7 +234,7 @@ class IngestResource:
         """Ingest files.
 
         Submits PDF, TIFF, JPEG or PNG files as `multipart/form-data`, one `files` part per
-        file. Text is extracted page by page before the response is returned.
+        file. Text is extracted page by page after the response is returned.
 
         A request holds at most 5 files and 64 MB in total; over either limit it is answered
         `413` and nothing is stored. A file over 64 MB or 50 pages is skipped and its `intake`
@@ -225,12 +242,13 @@ class IngestResource:
 
         Name each file with a `fileIds` field, one per file in the same order as `files`, such
         as the id of the document in your own system. Send a `fileIds` value for every file or
-        for none; a file sent without one gets a generated id.
+        for none; a file sent without one gets a generated id. Sending a file again under the
+        same `fileId` with other content replaces it, and sending the same content changes
+        nothing, whatever its filename.
 
         The response is a receipt: ingestion continues after it is returned, so poll the
         ingestion to follow it. `intake` comes back index-aligned with the files you sent, each
-        item carrying its file's `fileId`. If text extraction fails or runs past its deadline,
-        the request is rejected and nothing is stored.
+        item carrying its file's `fileId` and counting its pages once the file is read.
         """
         return self._http.request(
             "POST",
@@ -258,10 +276,10 @@ class AsyncIngestResource:
     ) -> IngestionList:
         """List ingestions.
 
-        This patient's submissions, newest arrival last. `status` is derived per submission from
-        the work it started, so filtering on it is also how to ask what is outstanding:
-        `?status=pending,processing` returns everything still to settle, and its `meta.total` is
-        the count — zero means this patient's data has settled.
+        This patient's submissions, newest arrival first by default. `status` is derived per
+        submission from the work it started, so filtering on it is also how to ask what is
+        outstanding: `?status=pending,processing` returns everything still to settle, and its
+        `meta.total` is the count — zero means this patient's data has settled.
         """
         return await self._http.request(
             "GET",
@@ -336,10 +354,9 @@ class AsyncIngestResource:
     async def delete_cda_r2(self, patient_id: str, document_id: str) -> Ingestion:
         """Delete a CDA R2 document.
 
-        Deletes one CDA R2 document, identified by its `ClinicalDocument/id`. Deleting the
-        current revision of a set makes the previous one current. The response is a receipt: the
-        patient graph changes once the ingestion settles, so poll the ingestion to follow it.
-        Sending the document again afterwards creates it anew.
+        Deletes one CDA R2 document, identified by its `ClinicalDocument/id`. The response is a
+        receipt: the patient graph changes once the ingestion settles, so poll the ingestion to
+        follow it. Sending the document again afterwards creates it anew.
         """
         return await self._http.request(
             "DELETE",
@@ -367,9 +384,16 @@ class AsyncIngestResource:
     ) -> Ingestion:
         """Ingest FHIR R4.
 
-        Submits a FHIR R4 Bundle or a single resource. The response is a receipt: extraction
+        Submits a FHIR R4 Bundle or a single resource. The response is a receipt: ingestion
         continues after it is returned, so poll the ingestion to follow it. The version is part
         of the path because a Bundle does not state which FHIR release it is written against.
+
+        Each resource is a record named by its `resourceType` and `id`, which every resource
+        must carry. Sending a resource again under the same `resourceType` and `id` replaces it
+        and sending it unchanged changes nothing. A Bundle entry with `request.method` `DELETE`,
+        a `request.url` such as `Condition/cond-42` and no resource deletes that resource; one
+        naming a resource the patient does not have deletes nothing and is listed in `intake` as
+        `ignored` with reason `not_found`.
         """
         return await self._http.request(
             "POST",
@@ -387,6 +411,13 @@ class AsyncIngestResource:
         Submits a FHIR R5 Bundle or a single resource. The response is a receipt: ingestion
         continues after it is returned, so poll the ingestion to follow it. The version is part
         of the path because a Bundle does not state which FHIR release it is written against.
+
+        Each resource is a record named by its `resourceType` and `id`, which every resource
+        must carry. Sending a resource again under the same `resourceType` and `id` replaces it
+        and sending it unchanged changes nothing. A Bundle entry with `request.method` `DELETE`,
+        a `request.url` such as `Condition/cond-42` and no resource deletes that resource; one
+        naming a resource the patient does not have deletes nothing and is listed in `intake` as
+        `ignored` with reason `not_found`.
         """
         return await self._http.request(
             "POST",
@@ -407,6 +438,10 @@ class AsyncIngestResource:
         ingestion to follow it. `intake` comes back index-aligned with the documents you sent,
         so it stays clear which document held what — and if any document cannot be parsed the
         whole request is rejected and nothing is stored.
+
+        Each document is a record named by its `ClinicalDocument/id`, which every document must
+        carry. Sending a document again under the same `id` replaces it, and sending it
+        unchanged changes nothing.
         """
         return await self._http.request(
             "POST",
@@ -448,7 +483,7 @@ class AsyncIngestResource:
         """Ingest files.
 
         Submits PDF, TIFF, JPEG or PNG files as `multipart/form-data`, one `files` part per
-        file. Text is extracted page by page before the response is returned.
+        file. Text is extracted page by page after the response is returned.
 
         A request holds at most 5 files and 64 MB in total; over either limit it is answered
         `413` and nothing is stored. A file over 64 MB or 50 pages is skipped and its `intake`
@@ -456,12 +491,13 @@ class AsyncIngestResource:
 
         Name each file with a `fileIds` field, one per file in the same order as `files`, such
         as the id of the document in your own system. Send a `fileIds` value for every file or
-        for none; a file sent without one gets a generated id.
+        for none; a file sent without one gets a generated id. Sending a file again under the
+        same `fileId` with other content replaces it, and sending the same content changes
+        nothing, whatever its filename.
 
         The response is a receipt: ingestion continues after it is returned, so poll the
         ingestion to follow it. `intake` comes back index-aligned with the files you sent, each
-        item carrying its file's `fileId`. If text extraction fails or runs past its deadline,
-        the request is rejected and nothing is stored.
+        item carrying its file's `fileId` and counting its pages once the file is read.
         """
         return await self._http.request(
             "POST",

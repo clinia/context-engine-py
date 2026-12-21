@@ -521,7 +521,7 @@ class Failure(BaseModel):
 
 class IngestionStaged(BaseModel):
     """
-    What this submission staged, per entity kind. Fixed at accept and never recomputed.
+    What this submission added or changed, per entity kind. FHIR resources, CDA documents and files are counted as they are read, after the submission is accepted. A delete stages nothing: what it removed is counted in `intake` as `deleted`.
     """
 
     model_config = ConfigDict(
@@ -756,11 +756,14 @@ class Source1(BaseModel):
     model_config = ConfigDict(
         populate_by_name=True,
     )
-    type: Literal["fhir", "cda", "document", "patient-reported"] = Field(
+    type: Literal["fhir", "cda", "file", "patient-reported"] = Field(
         ..., description="Format of the source record."
     )
     origin: str = Field(..., description="System or process that produced the source record.")
-    ref: str = Field(..., description='Reference to the source record (e.g. "Condition/abc").')
+    ref: str = Field(
+        ...,
+        description='Where in the source record this was read from. FHIR: the resource as `Type/id` (e.g. "Condition/abc"). File: its `fileId`. CDA: `ClinicalDocument/{set}/{path}`, where `{set}` is the URN of the document\'s `setId`, or of its `id` when it has no `setId`, and `{path}` names the section and entry (e.g. "ClinicalDocument/urn:hl7ii:2.16.840.1.113883.19.5:doc-1002/problems/38341003"). The ref of a clinical event read from CDA has no `{set}` segment.',
+    )
     recorded_at: str | None = Field(
         ...,
         alias="recordedAt",
@@ -1266,6 +1269,87 @@ class Payload11(BaseModel):
         alias="authoredAt",
         description="ISO date when the source entry was clinically recorded, from FHIR recordedDate/dateAsserted/recorded/FamilyMemberHistory.date or CDA entry/section author/time.",
     )
+    type: Literal["claim"]
+    source: Source1 = Field(..., description="Where this fact was extracted from.")
+    ingestion_id: str = Field(
+        ..., alias="ingestionId", description="The ingestion request that introduced this row."
+    )
+
+
+class Payload12(BaseModel):
+    """
+    Type-specific attributes of an `extracted_fact` node.
+    """
+
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    display: str = Field(
+        ..., description="Human-readable label — condition name, drug name, vaccine name, etc."
+    )
+    codes: list[Code] | None = Field(
+        None,
+        description="Clinical codes for this fact (SNOMED, ICD-10, RxNorm, CVX…). More than one when multiple coding systems apply.",
+    )
+    authored_at: str | None = Field(
+        None,
+        alias="authoredAt",
+        description="ISO date when the source entry was clinically recorded, from FHIR recordedDate/dateAsserted/recorded/FamilyMemberHistory.date or CDA entry/section author/time.",
+    )
+    type: Literal["claim_response"]
+    source: Source1 = Field(..., description="Where this fact was extracted from.")
+    ingestion_id: str = Field(
+        ..., alias="ingestionId", description="The ingestion request that introduced this row."
+    )
+
+
+class Payload13(BaseModel):
+    """
+    Type-specific attributes of an `extracted_fact` node.
+    """
+
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    display: str = Field(
+        ..., description="Human-readable label — condition name, drug name, vaccine name, etc."
+    )
+    codes: list[Code] | None = Field(
+        None,
+        description="Clinical codes for this fact (SNOMED, ICD-10, RxNorm, CVX…). More than one when multiple coding systems apply.",
+    )
+    authored_at: str | None = Field(
+        None,
+        alias="authoredAt",
+        description="ISO date when the source entry was clinically recorded, from FHIR recordedDate/dateAsserted/recorded/FamilyMemberHistory.date or CDA entry/section author/time.",
+    )
+    type: Literal["explanation_of_benefit"]
+    source: Source1 = Field(..., description="Where this fact was extracted from.")
+    ingestion_id: str = Field(
+        ..., alias="ingestionId", description="The ingestion request that introduced this row."
+    )
+
+
+class Payload14(BaseModel):
+    """
+    Type-specific attributes of an `extracted_fact` node.
+    """
+
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    display: str = Field(
+        ..., description="Human-readable label — condition name, drug name, vaccine name, etc."
+    )
+    codes: list[Code] | None = Field(
+        None,
+        description="Clinical codes for this fact (SNOMED, ICD-10, RxNorm, CVX…). More than one when multiple coding systems apply.",
+    )
+    authored_at: str | None = Field(
+        None,
+        alias="authoredAt",
+        description="ISO date when the source entry was clinically recorded, from FHIR recordedDate/dateAsserted/recorded/FamilyMemberHistory.date or CDA entry/section author/time.",
+    )
     effective_period: EffectivePeriod | None = Field(
         None,
         alias="effectivePeriod",
@@ -1353,7 +1437,7 @@ class MedicationConceptEvidence1(BaseModel):
     )
 
 
-class Code12(BaseModel):
+class Code15(BaseModel):
     model_config = ConfigDict(
         populate_by_name=True,
     )
@@ -1379,7 +1463,7 @@ class Attempts(BaseModel):
         ...,
         description="Why the step gave up on these codes: a system it does not recognize, a system it does not serve, a code it does not hold, a code with no RxNorm equivalent, or a concept with no ingredient or dose form.",
     )
-    codes: list[Code12] = Field(
+    codes: list[Code15] = Field(
         ...,
         description="The codes the step looked up, each system as the record spelled it or as its URI.",
     )
@@ -1816,7 +1900,7 @@ class LabIdentityEvidence4(BaseModel):
     )
 
 
-class Code13(BaseModel):
+class Code16(BaseModel):
     model_config = ConfigDict(
         populate_by_name=True,
     )
@@ -1893,7 +1977,7 @@ class ScoredFactMember(BaseModel):
     )
 
 
-class Source13(BaseModel):
+class Source16(BaseModel):
     """
     Provenance of the originating document, end-to-end.
     """
@@ -1901,11 +1985,14 @@ class Source13(BaseModel):
     model_config = ConfigDict(
         populate_by_name=True,
     )
-    type: Literal["fhir", "cda", "document", "patient-reported"] = Field(
+    type: Literal["fhir", "cda", "file", "patient-reported"] = Field(
         ..., description="Format of the source record."
     )
     origin: str = Field(..., description="System or process that produced the source record.")
-    ref: str = Field(..., description='Reference to the source record (e.g. "Condition/abc").')
+    ref: str = Field(
+        ...,
+        description='Where in the source record this was read from. FHIR: the resource as `Type/id` (e.g. "Condition/abc"). File: its `fileId`. CDA: `ClinicalDocument/{set}/{path}`, where `{set}` is the URN of the document\'s `setId`, or of its `id` when it has no `setId`, and `{path}` names the section and entry (e.g. "ClinicalDocument/urn:hl7ii:2.16.840.1.113883.19.5:doc-1002/problems/38341003"). The ref of a clinical event read from CDA has no `{set}` segment.',
+    )
     recorded_at: str | None = Field(
         ...,
         alias="recordedAt",
@@ -1916,7 +2003,7 @@ class Source13(BaseModel):
     )
 
 
-class Payload23(BaseModel):
+class Payload29(BaseModel):
     """
     Type-specific attributes of an `extracted_narrative` node.
     """
@@ -1933,7 +2020,7 @@ class Payload23(BaseModel):
         alias="effectiveAt",
         description="ISO 8601 clinical effective time, or null when the source carries none.",
     )
-    source: Source13 = Field(..., description="Provenance of the originating document, end-to-end.")
+    source: Source16 = Field(..., description="Provenance of the originating document, end-to-end.")
     content: str = Field(..., description="The decoded text of this source unit.")
     metadata: dict[str, Any] = Field(
         ...,
@@ -1963,12 +2050,12 @@ class ExtractedNarrativeNode(BaseModel):
     updated_at: str = Field(
         ..., alias="updatedAt", description="ISO 8601 timestamp when this node was last updated."
     )
-    payload: Payload23 = Field(
+    payload: Payload29 = Field(
         ..., description="Type-specific attributes of an `extracted_narrative` node."
     )
 
 
-class Payload24(BaseModel):
+class Payload30(BaseModel):
     """
     Type-specific attributes of a `narrative_passage` node.
     """
@@ -2018,7 +2105,7 @@ class NarrativePassageNode(BaseModel):
     updated_at: str = Field(
         ..., alias="updatedAt", description="ISO 8601 timestamp when this node was last updated."
     )
-    payload: Payload24 = Field(
+    payload: Payload30 = Field(
         ..., description="Type-specific attributes of a `narrative_passage` node."
     )
 
@@ -2040,7 +2127,7 @@ class ModelSource(BaseModel):
     )
 
 
-class Member12(BaseModel):
+class Member15(BaseModel):
     model_config = ConfigDict(
         populate_by_name=True,
     )
@@ -2075,7 +2162,7 @@ class Quote(BaseModel):
     )
 
 
-class Payload25(BaseModel):
+class Payload31(BaseModel):
     """
     Type-specific attributes of a `narrative` node.
     """
@@ -2091,7 +2178,7 @@ class Payload25(BaseModel):
     model_source: ModelSource = Field(
         ..., alias="modelSource", description="Model asked to write `title` and `summary`."
     )
-    members: list[Member12] = Field(
+    members: list[Member15] = Field(
         ..., description="The member narrative passages this narrative projects."
     )
     title: str | None = Field(
@@ -2118,6 +2205,9 @@ class Payload25(BaseModel):
             "insurance",
             "directive",
             "laboratory",
+            "claim",
+            "claim_response",
+            "explanation_of_benefit",
         ]
     ] = Field(
         ..., alias="boundFactTypes", description="Fact types this narrative plausibly concerns."
@@ -2150,10 +2240,10 @@ class NarrativeNode(BaseModel):
     updated_at: str = Field(
         ..., alias="updatedAt", description="ISO 8601 timestamp when this node was last updated."
     )
-    payload: Payload25 = Field(..., description="Type-specific attributes of a `narrative` node.")
+    payload: Payload31 = Field(..., description="Type-specific attributes of a `narrative` node.")
 
 
-class Payload26(BaseModel):
+class Payload32(BaseModel):
     """
     Type-specific attributes of a `learned_memory` node.
     """
@@ -2193,7 +2283,7 @@ class LearnedMemoryNode(BaseModel):
     updated_at: str = Field(
         ..., alias="updatedAt", description="ISO 8601 timestamp when this node was last updated."
     )
-    payload: Payload26 = Field(
+    payload: Payload32 = Field(
         ..., description="Type-specific attributes of a `learned_memory` node."
     )
 
@@ -2219,7 +2309,7 @@ class ReasonCode(BaseModel):
     display: str | None = None
 
 
-class Source14(BaseModel):
+class Source17(BaseModel):
     """
     Where this event was extracted from. Events are single-source — not merged across sources.
     """
@@ -2227,11 +2317,14 @@ class Source14(BaseModel):
     model_config = ConfigDict(
         populate_by_name=True,
     )
-    type: Literal["fhir", "cda", "document", "patient-reported"] = Field(
+    type: Literal["fhir", "cda", "file", "patient-reported"] = Field(
         ..., description="Format of the source record."
     )
     origin: str = Field(..., description="System or process that produced the source record.")
-    ref: str = Field(..., description='Reference to the source record (e.g. "Condition/abc").')
+    ref: str = Field(
+        ...,
+        description='Where in the source record this was read from. FHIR: the resource as `Type/id` (e.g. "Condition/abc"). File: its `fileId`. CDA: `ClinicalDocument/{set}/{path}`, where `{set}` is the URN of the document\'s `setId`, or of its `id` when it has no `setId`, and `{path}` names the section and entry (e.g. "ClinicalDocument/urn:hl7ii:2.16.840.1.113883.19.5:doc-1002/problems/38341003"). The ref of a clinical event read from CDA has no `{set}` segment.',
+    )
     recorded_at: str | None = Field(
         ...,
         alias="recordedAt",
@@ -2242,7 +2335,7 @@ class Source14(BaseModel):
     )
 
 
-class Payload27(BaseModel):
+class Payload33(BaseModel):
     """
     Type-specific attributes of an `extracted_clinical_event` node.
     """
@@ -2282,7 +2375,7 @@ class Payload27(BaseModel):
     status_changed_at: str | None = Field(
         None, alias="statusChangedAt", description="ISO date when its status last changed."
     )
-    source: Source14 = Field(
+    source: Source17 = Field(
         ...,
         description="Where this event was extracted from. Events are single-source — not merged across sources.",
     )
@@ -2293,7 +2386,7 @@ class Payload27(BaseModel):
     )
 
 
-class Payload28(BaseModel):
+class Payload34(BaseModel):
     """
     Type-specific attributes of an `extracted_clinical_event` node.
     """
@@ -2330,7 +2423,7 @@ class Payload28(BaseModel):
         None,
         description="Observation sub-domain. Maps from FHIR Observation.category and CDA section LOINC codes: 30954-2 → laboratory/imaging, 8716-3 → vital-signs, Functional Status / Mental Status sections → functional-status.",
     )
-    codes: list[Code13] | None = Field(
+    codes: list[Code16] | None = Field(
         None,
         description="Codes for the observation or panel, in whatever systems the source used — LOINC where it has one, e.g. '2947-0' (Sodium), but also CPT, a local analyte id, or a translation set.",
     )
@@ -2371,7 +2464,7 @@ class Payload28(BaseModel):
         alias="issuedAt",
         description="ISO date when the result was released, which comes after it was measured.",
     )
-    source: Source14 = Field(
+    source: Source17 = Field(
         ...,
         description="Where this event was extracted from. Events are single-source — not merged across sources.",
     )
@@ -2382,7 +2475,7 @@ class Payload28(BaseModel):
     )
 
 
-class Payload29(BaseModel):
+class Payload35(BaseModel):
     """
     Type-specific attributes of an `extracted_clinical_event` node.
     """
@@ -2403,7 +2496,7 @@ class Payload29(BaseModel):
         alias="authoredAt",
         description="ISO date when the source entry was clinically recorded, from FHIR recordedDate/dateAsserted/recorded/FamilyMemberHistory.date or CDA entry/section author/time.",
     )
-    codes: list[Code13] | None = Field(
+    codes: list[Code16] | None = Field(
         None, description="Procedure codes from CPT, SNOMED-CT, or ICD PCS."
     )
     body_site: str | None = Field(
@@ -2431,7 +2524,7 @@ class Payload29(BaseModel):
         alias="plannedPeriod",
         description="When it is intended to happen, as opposed to when it did: a scheduled encounter or procedure, the intended dosing or therapy span.",
     )
-    source: Source14 = Field(
+    source: Source17 = Field(
         ...,
         description="Where this event was extracted from. Events are single-source — not merged across sources.",
     )
@@ -2451,7 +2544,7 @@ class MedicationCode(BaseModel):
     display: str | None = None
 
 
-class Payload30(BaseModel):
+class Payload36(BaseModel):
     """
     Type-specific attributes of an `extracted_clinical_event` node.
     """
@@ -2525,7 +2618,7 @@ class Payload30(BaseModel):
     status_changed_at: str | None = Field(
         None, alias="statusChangedAt", description="ISO date when its status last changed."
     )
-    source: Source14 = Field(
+    source: Source17 = Field(
         ...,
         description="Where this event was extracted from. Events are single-source — not merged across sources.",
     )
@@ -2555,7 +2648,7 @@ class ExtractedClinicalEventNode(BaseModel):
     updated_at: str = Field(
         ..., alias="updatedAt", description="ISO 8601 timestamp when this node was last updated."
     )
-    payload: Payload27 | Payload28 | Payload29 | Payload30 = Field(
+    payload: Payload33 | Payload34 | Payload35 | Payload36 = Field(
         ..., description="Type-specific attributes of an `extracted_clinical_event` node."
     )
 
@@ -2611,7 +2704,7 @@ class PreciseConceptId(RootModel[str]):
     root: str = Field(..., min_length=1)
 
 
-class Member13(BaseModel):
+class Member16(BaseModel):
     model_config = ConfigDict(
         populate_by_name=True,
     )
@@ -2629,7 +2722,7 @@ class A(BaseModel):
     model_config = ConfigDict(
         populate_by_name=True,
     )
-    members: list[Member13] = Field(
+    members: list[Member16] = Field(
         ...,
         description="The best candidate's members — more than one for a combination product.",
         min_length=1,
@@ -2641,7 +2734,7 @@ class A(BaseModel):
     composition_id: str = Field(..., alias="compositionId", min_length=1)
 
 
-class Member14(BaseModel):
+class Member17(BaseModel):
     model_config = ConfigDict(
         populate_by_name=True,
     )
@@ -2659,7 +2752,7 @@ class B(BaseModel):
     model_config = ConfigDict(
         populate_by_name=True,
     )
-    members: list[Member14] = Field(
+    members: list[Member17] = Field(
         ...,
         description="The best candidate's members — more than one for a combination product.",
         min_length=1,
@@ -2681,7 +2774,7 @@ class Evidence4(BaseModel):
     kind: Literal["concept-identity-match"]
 
 
-class Member15(BaseModel):
+class Member18(BaseModel):
     model_config = ConfigDict(
         populate_by_name=True,
     )
@@ -2699,7 +2792,7 @@ class A1(BaseModel):
     model_config = ConfigDict(
         populate_by_name=True,
     )
-    members: list[Member15] = Field(
+    members: list[Member18] = Field(
         ...,
         description="The best candidate's members — more than one for a combination product.",
         min_length=1,
@@ -2711,7 +2804,7 @@ class A1(BaseModel):
     composition_id: str = Field(..., alias="compositionId", min_length=1)
 
 
-class Member16(BaseModel):
+class Member19(BaseModel):
     model_config = ConfigDict(
         populate_by_name=True,
     )
@@ -2729,7 +2822,7 @@ class B1(BaseModel):
     model_config = ConfigDict(
         populate_by_name=True,
     )
-    members: list[Member16] = Field(
+    members: list[Member19] = Field(
         ...,
         description="The best candidate's members — more than one for a combination product.",
         min_length=1,
@@ -2751,7 +2844,7 @@ class Evidence5(BaseModel):
     kind: Literal["concept-identity-partial-match"]
 
 
-class Member17(BaseModel):
+class Member20(BaseModel):
     model_config = ConfigDict(
         populate_by_name=True,
     )
@@ -2769,7 +2862,7 @@ class A2(BaseModel):
     model_config = ConfigDict(
         populate_by_name=True,
     )
-    members: list[Member17] = Field(
+    members: list[Member20] = Field(
         ...,
         description="The best candidate's members — more than one for a combination product.",
         min_length=1,
@@ -2781,7 +2874,7 @@ class A2(BaseModel):
     composition_id: str = Field(..., alias="compositionId", min_length=1)
 
 
-class Member18(BaseModel):
+class Member21(BaseModel):
     model_config = ConfigDict(
         populate_by_name=True,
     )
@@ -2799,7 +2892,7 @@ class B2(BaseModel):
     model_config = ConfigDict(
         populate_by_name=True,
     )
-    members: list[Member18] = Field(
+    members: list[Member21] = Field(
         ...,
         description="The best candidate's members — more than one for a combination product.",
         min_length=1,
@@ -3055,7 +3148,7 @@ class ChunkedIntoEdge(BaseModel):
     )
 
 
-class Payload32(BaseModel):
+class Payload38(BaseModel):
     """
     Type-specific attributes of a `relationship` edge.
     """
@@ -3097,7 +3190,7 @@ class RelationshipEdge(BaseModel):
     )
     from_: NodeRef = Field(..., alias="from")
     to: NodeRef
-    payload: Payload32 = Field(
+    payload: Payload38 = Field(
         ..., description="Type-specific attributes of a `relationship` edge."
     )
 
@@ -3327,7 +3420,7 @@ class IngestionIntakeItem(BaseModel):
     )
     filename: str | None = Field(
         None,
-        description="Present on `page` and `file` items: the file's name as uploaded.",
+        description="Present on `page` and `file` items once the file is read: the file's name as uploaded.",
         examples=["labs.pdf"],
         min_length=1,
     )
@@ -3666,10 +3759,13 @@ class ExtractedFactNode(BaseModel):
         | Payload9
         | Payload10
         | Payload11
+        | Payload12
+        | Payload13
+        | Payload14
     ) = Field(..., description="Type-specific attributes of an `extracted_fact` node.")
 
 
-class Payload12(BaseModel):
+class Payload15(BaseModel):
     """
     Type-specific attributes of a `fact` node.
     """
@@ -3680,7 +3776,7 @@ class Payload12(BaseModel):
     display: str = Field(
         ..., description="Human-readable label — condition name, drug name, vaccine name, etc."
     )
-    codes: list[Code13] | None = Field(
+    codes: list[Code16] | None = Field(
         None,
         description="Clinical codes for this fact (SNOMED, ICD-10, RxNorm, CVX…). More than one when multiple coding systems apply.",
     )
@@ -3713,7 +3809,7 @@ class Payload12(BaseModel):
     field_verdicts: dict[str, FactConflicts1] = Field(..., alias="fieldVerdicts")
 
 
-class Payload13(BaseModel):
+class Payload16(BaseModel):
     """
     Type-specific attributes of a `fact` node.
     """
@@ -3724,7 +3820,7 @@ class Payload13(BaseModel):
     display: str = Field(
         ..., description="Human-readable label — condition name, drug name, vaccine name, etc."
     )
-    codes: list[Code13] | None = Field(
+    codes: list[Code16] | None = Field(
         None,
         description="Clinical codes for this fact (SNOMED, ICD-10, RxNorm, CVX…). More than one when multiple coding systems apply.",
     )
@@ -3783,7 +3879,7 @@ class Payload13(BaseModel):
     field_verdicts: dict[str, FactConflicts1] = Field(..., alias="fieldVerdicts")
 
 
-class Payload14(BaseModel):
+class Payload17(BaseModel):
     """
     Type-specific attributes of a `fact` node.
     """
@@ -3794,7 +3890,7 @@ class Payload14(BaseModel):
     display: str = Field(
         ..., description="Human-readable label — condition name, drug name, vaccine name, etc."
     )
-    codes: list[Code13] | None = Field(
+    codes: list[Code16] | None = Field(
         None,
         description="Clinical codes for this fact (SNOMED, ICD-10, RxNorm, CVX…). More than one when multiple coding systems apply.",
     )
@@ -3841,7 +3937,7 @@ class Payload14(BaseModel):
     field_verdicts: dict[str, FactConflicts1] = Field(..., alias="fieldVerdicts")
 
 
-class Payload15(BaseModel):
+class Payload18(BaseModel):
     """
     Type-specific attributes of a `fact` node.
     """
@@ -3852,7 +3948,7 @@ class Payload15(BaseModel):
     display: str = Field(
         ..., description="Human-readable label — condition name, drug name, vaccine name, etc."
     )
-    codes: list[Code13] | None = Field(
+    codes: list[Code16] | None = Field(
         None,
         description="Clinical codes for this fact (SNOMED, ICD-10, RxNorm, CVX…). More than one when multiple coding systems apply.",
     )
@@ -3888,7 +3984,7 @@ class Payload15(BaseModel):
     field_verdicts: dict[str, FactConflicts1] = Field(..., alias="fieldVerdicts")
 
 
-class Payload16(BaseModel):
+class Payload19(BaseModel):
     """
     Type-specific attributes of a `fact` node.
     """
@@ -3899,7 +3995,7 @@ class Payload16(BaseModel):
     display: str = Field(
         ..., description="Human-readable label — condition name, drug name, vaccine name, etc."
     )
-    codes: list[Code13] | None = Field(
+    codes: list[Code16] | None = Field(
         None,
         description="Clinical codes for this fact (SNOMED, ICD-10, RxNorm, CVX…). More than one when multiple coding systems apply.",
     )
@@ -3938,7 +4034,7 @@ class Payload16(BaseModel):
     field_verdicts: dict[str, FactConflicts1] = Field(..., alias="fieldVerdicts")
 
 
-class Payload17(BaseModel):
+class Payload20(BaseModel):
     """
     Type-specific attributes of a `fact` node.
     """
@@ -3949,7 +4045,7 @@ class Payload17(BaseModel):
     display: str = Field(
         ..., description="Human-readable label — condition name, drug name, vaccine name, etc."
     )
-    codes: list[Code13] | None = Field(
+    codes: list[Code16] | None = Field(
         None,
         description="Clinical codes for this fact (SNOMED, ICD-10, RxNorm, CVX…). More than one when multiple coding systems apply.",
     )
@@ -3992,7 +4088,7 @@ class Payload17(BaseModel):
     field_verdicts: dict[str, FactConflicts1] = Field(..., alias="fieldVerdicts")
 
 
-class Payload18(BaseModel):
+class Payload21(BaseModel):
     """
     Type-specific attributes of a `fact` node.
     """
@@ -4003,7 +4099,7 @@ class Payload18(BaseModel):
     display: str = Field(
         ..., description="Human-readable label — condition name, drug name, vaccine name, etc."
     )
-    codes: list[Code13] | None = Field(
+    codes: list[Code16] | None = Field(
         None,
         description="Clinical codes for this fact (SNOMED, ICD-10, RxNorm, CVX…). More than one when multiple coding systems apply.",
     )
@@ -4034,7 +4130,7 @@ class Payload18(BaseModel):
     field_verdicts: dict[str, FactConflicts1] = Field(..., alias="fieldVerdicts")
 
 
-class Payload19(BaseModel):
+class Payload22(BaseModel):
     """
     Type-specific attributes of a `fact` node.
     """
@@ -4045,7 +4141,7 @@ class Payload19(BaseModel):
     display: str = Field(
         ..., description="Human-readable label — condition name, drug name, vaccine name, etc."
     )
-    codes: list[Code13] | None = Field(
+    codes: list[Code16] | None = Field(
         None,
         description="Clinical codes for this fact (SNOMED, ICD-10, RxNorm, CVX…). More than one when multiple coding systems apply.",
     )
@@ -4077,7 +4173,7 @@ class Payload19(BaseModel):
     field_verdicts: dict[str, FactConflicts1] = Field(..., alias="fieldVerdicts")
 
 
-class Payload20(BaseModel):
+class Payload23(BaseModel):
     """
     Type-specific attributes of a `fact` node.
     """
@@ -4088,7 +4184,7 @@ class Payload20(BaseModel):
     display: str = Field(
         ..., description="Human-readable label — condition name, drug name, vaccine name, etc."
     )
-    codes: list[Code13] | None = Field(
+    codes: list[Code16] | None = Field(
         None,
         description="Clinical codes for this fact (SNOMED, ICD-10, RxNorm, CVX…). More than one when multiple coding systems apply.",
     )
@@ -4120,7 +4216,7 @@ class Payload20(BaseModel):
     field_verdicts: dict[str, FactConflicts1] = Field(..., alias="fieldVerdicts")
 
 
-class Payload21(BaseModel):
+class Payload24(BaseModel):
     """
     Type-specific attributes of a `fact` node.
     """
@@ -4131,7 +4227,7 @@ class Payload21(BaseModel):
     display: str = Field(
         ..., description="Human-readable label — condition name, drug name, vaccine name, etc."
     )
-    codes: list[Code13] | None = Field(
+    codes: list[Code16] | None = Field(
         None,
         description="Clinical codes for this fact (SNOMED, ICD-10, RxNorm, CVX…). More than one when multiple coding systems apply.",
     )
@@ -4168,7 +4264,7 @@ class Payload21(BaseModel):
     field_verdicts: dict[str, FactConflicts1] = Field(..., alias="fieldVerdicts")
 
 
-class Payload22(BaseModel):
+class Payload25(BaseModel):
     """
     Type-specific attributes of a `fact` node.
     """
@@ -4179,7 +4275,7 @@ class Payload22(BaseModel):
     display: str = Field(
         ..., description="Human-readable label — condition name, drug name, vaccine name, etc."
     )
-    codes: list[Code13] | None = Field(
+    codes: list[Code16] | None = Field(
         None,
         description="Clinical codes for this fact (SNOMED, ICD-10, RxNorm, CVX…). More than one when multiple coding systems apply.",
     )
@@ -4196,6 +4292,87 @@ class Payload22(BaseModel):
     )
     field_verdicts: dict[str, FactConflicts1] = Field(..., alias="fieldVerdicts")
     type: Literal["laboratory"]
+
+
+class Payload26(BaseModel):
+    """
+    Type-specific attributes of a `fact` node.
+    """
+
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    display: str = Field(
+        ..., description="Human-readable label — condition name, drug name, vaccine name, etc."
+    )
+    codes: list[Code16] | None = Field(
+        None,
+        description="Clinical codes for this fact (SNOMED, ICD-10, RxNorm, CVX…). More than one when multiple coding systems apply.",
+    )
+    authored_at: str | None = Field(
+        None,
+        alias="authoredAt",
+        description="ISO date when the source entry was clinically recorded, from FHIR recordedDate/dateAsserted/recorded/FamilyMemberHistory.date or CDA entry/section author/time.",
+    )
+    type: Literal["claim"]
+    members: list[Member1] = Field(
+        ..., description="Every extracted fact this fact was projected from."
+    )
+    field_verdicts: dict[str, FactConflicts1] = Field(..., alias="fieldVerdicts")
+
+
+class Payload27(BaseModel):
+    """
+    Type-specific attributes of a `fact` node.
+    """
+
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    display: str = Field(
+        ..., description="Human-readable label — condition name, drug name, vaccine name, etc."
+    )
+    codes: list[Code16] | None = Field(
+        None,
+        description="Clinical codes for this fact (SNOMED, ICD-10, RxNorm, CVX…). More than one when multiple coding systems apply.",
+    )
+    authored_at: str | None = Field(
+        None,
+        alias="authoredAt",
+        description="ISO date when the source entry was clinically recorded, from FHIR recordedDate/dateAsserted/recorded/FamilyMemberHistory.date or CDA entry/section author/time.",
+    )
+    type: Literal["claim_response"]
+    members: list[Member1] = Field(
+        ..., description="Every extracted fact this fact was projected from."
+    )
+    field_verdicts: dict[str, FactConflicts1] = Field(..., alias="fieldVerdicts")
+
+
+class Payload28(BaseModel):
+    """
+    Type-specific attributes of a `fact` node.
+    """
+
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    display: str = Field(
+        ..., description="Human-readable label — condition name, drug name, vaccine name, etc."
+    )
+    codes: list[Code16] | None = Field(
+        None,
+        description="Clinical codes for this fact (SNOMED, ICD-10, RxNorm, CVX…). More than one when multiple coding systems apply.",
+    )
+    authored_at: str | None = Field(
+        None,
+        alias="authoredAt",
+        description="ISO date when the source entry was clinically recorded, from FHIR recordedDate/dateAsserted/recorded/FamilyMemberHistory.date or CDA entry/section author/time.",
+    )
+    type: Literal["explanation_of_benefit"]
+    members: list[Member1] = Field(
+        ..., description="Every extracted fact this fact was projected from."
+    )
+    field_verdicts: dict[str, FactConflicts1] = Field(..., alias="fieldVerdicts")
 
 
 class FactNode(BaseModel):
@@ -4218,10 +4395,7 @@ class FactNode(BaseModel):
         ..., alias="updatedAt", description="ISO 8601 timestamp when this node was last updated."
     )
     payload: (
-        Payload12
-        | Payload13
-        | Payload14
-        | Payload15
+        Payload15
         | Payload16
         | Payload17
         | Payload18
@@ -4229,6 +4403,12 @@ class FactNode(BaseModel):
         | Payload20
         | Payload21
         | Payload22
+        | Payload23
+        | Payload24
+        | Payload25
+        | Payload26
+        | Payload27
+        | Payload28
     ) = Field(..., description="Type-specific attributes of a `fact` node.")
 
 
@@ -4249,6 +4429,9 @@ class Evidence7(BaseModel):
         "insurance",
         "directive",
         "laboratory",
+        "claim",
+        "claim_response",
+        "explanation_of_benefit",
     ] = Field(..., description="The fact type whose identities were compared.")
     layer: Literal["identity"]
     a: ComparedIdentity
@@ -4272,6 +4455,9 @@ class Evidence8(BaseModel):
         "insurance",
         "directive",
         "laboratory",
+        "claim",
+        "claim_response",
+        "explanation_of_benefit",
     ] = Field(..., description="The fact type whose identities were compared.")
     layer: Literal["identity"]
     a: ComparedIdentity
@@ -4295,13 +4481,16 @@ class Evidence9(BaseModel):
         "insurance",
         "directive",
         "laboratory",
+        "claim",
+        "claim_response",
+        "explanation_of_benefit",
     ] = Field(..., description="The fact type whose identities were compared.")
     layer: Literal["identity"]
     a: ComparedIdentity | None = None
     b: ComparedIdentity | None = None
 
 
-class Payload31(BaseModel):
+class Payload37(BaseModel):
     """
     Type-specific attributes of a `resolution_decision` edge.
     """
@@ -4366,7 +4555,7 @@ class ResolutionDecisionEdge(BaseModel):
     )
     from_: NodeRef = Field(..., alias="from")
     to: NodeRef
-    payload: Payload31 = Field(
+    payload: Payload37 = Field(
         ..., description="Type-specific attributes of a `resolution_decision` edge."
     )
 
